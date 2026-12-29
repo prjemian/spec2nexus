@@ -16,6 +16,40 @@ ARGV0 = sys.argv[0]
 
 
 @pytest.mark.parametrize(
+    "options, expected",
+    [
+        (["--scan-command", "hklmesh"], ["S17"]),
+        (["--scan-command", "hklscan", "-s", "all"], ["S14", "S15", "S16"]),
+        (["-s", "13-15", "--scan-command", "hklscan"], ["S14", "S15"]),
+        (["-s", "13-14", "--scan-command", "hklscan", "--scan-command", "ascan"], ["S13", "S14"]),
+    ],
+)
+def test_scan_command(options, expected, tmp_path, monkeypatch):
+    source = os.path.join(_core.EXAMPLES_PATH, "33bm_spec.dat")
+    output = tmp_path / "selected.hdf5"
+    monkeypatch.setattr(sys, "argv", [ARGV0, source, "-o", str(output), *options])
+
+    nexus.main()
+
+    with h5py.File(output, "r") as root:
+        assert list(root) == expected
+        assert root.attrs["default"] == expected[0]
+
+
+def test_no_matching_command_preserves_output(tmp_path, monkeypatch, capsys):
+    source = os.path.join(_core.EXAMPLES_PATH, "33bm_spec.dat")
+    output = tmp_path / "existing.hdf5"
+    output.write_bytes(b"previous output")
+    args = [ARGV0, source, "-f", "-o", str(output), "--scan-command", "hkl"]
+    monkeypatch.setattr(sys, "argv", args)
+
+    nexus.main()
+
+    assert output.read_bytes() == b"previous output"
+    assert "no matching scans" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
     "filename, opts, noise",
     [
         ["02_03_setup.dat", "-f --%s   -s 46", "verbose"],
