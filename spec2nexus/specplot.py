@@ -253,7 +253,7 @@ class ImageMaker(object):
         sfile = specplot.openSpecFile(specFile)
         scan = sfile.getScan(scan_number)
         plotter = LinePlotter()
-        plotter.plot_scan(scan, plotFile, y_log=True)
+        plotter.plot_scan(scan, plotFile, log_signal=True)
 
     """
 
@@ -354,12 +354,14 @@ class ImageMaker(object):
 
         return mtime_sdf > mtime_pf
 
-    def plot_scan(self, scan, plotFile, maker=None):
+    def plot_scan(self, scan, plotFile, maker=None, *, log_signal=False, force=False):
         """
         make an image plot of the data in the scan
 
         :param obj scan: instance of :class:`~spec2nexus.spec.SpecDataFileScan`
         :param str plotFile: file name for plot output
+        :param bool log_signal: prefer a log signal axis for positive line data
+        :param bool force: render even if the plot is newer than the data
         """
         if not isinstance(scan, (spec.SpecDataFileScan,)):
             raise UnexpectedObjectTypeError(
@@ -371,6 +373,7 @@ class ImageMaker(object):
                 raise ScanAborted(match_text)
 
         self.scan = scan
+        self.settings["log_signal"] = log_signal
 
         self.set_plot_title(self.plot_title() or self.data_file_name())
         self.set_plot_subtitle(
@@ -390,7 +393,7 @@ class ImageMaker(object):
 
         self.plot_options()
 
-        if self.plottable() and self.data_is_newer_than_plot(plotFile):
+        if self.plottable() and (force or self.data_is_newer_than_plot(plotFile)):
             self.make_image(plotFile)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -398,7 +401,7 @@ class ImageMaker(object):
 
     def _initialize_settings_(self):
         """
-        initial values are set to `None`
+        Presentation overrides start at `None`. A log signal is opt-in per scan.
 
         subclasses that set a value should first check if the value has already been set
         unless explicitly replacing any customizations by the user
@@ -410,6 +413,7 @@ class ImageMaker(object):
             y_title=None,
             x_log=None,
             y_log=None,
+            log_signal=False,
             z_log=None,
             timestamp=None,
         )
@@ -456,9 +460,23 @@ class ImageMaker(object):
         """Set the x axis logarithmic if True."""
         self.settings["x_log"] = choice
 
+    def log_signal_requested(self):
+        """Was a logarithmic signal axis requested for this scan?"""
+        return self.settings["log_signal"]
+
     def y_log(self):
         """Boolean: should the Y axis be plotted on a log scale?"""
-        return self.settings["y_log"]
+        # Keep explicit overrides separate from the per-scan decision. The
+        # Y axis of a 2-D mesh is a motor position, not the signal.
+        if self.settings["y_log"] is not None:
+            return self.settings["y_log"]
+        if not self.log_signal_requested() or len(self.axes) != 1:
+            return False
+        signal = self.data.get(self.signal)
+        if signal is None:
+            return False
+        values = numpy.asarray(signal)
+        return bool(values.size and numpy.all(numpy.isfinite(values) & (values > 0)))
 
     def set_y_log(self, choice):
         """Set the y axis logarithmic if True."""
@@ -535,7 +553,6 @@ class LinePlotter(ImageMaker):
         self.x_title() or self.set_x_title(self.axes[0])
         self.y_title() or self.set_y_title(self.signal)
         self.x_log() or self.set_x_log(False)
-        self.y_log() or self.set_y_log(False)
         self.set_z_log(False)
 
     def retrieve_plot_data(self):
@@ -686,7 +703,6 @@ class MeshPlotter(ImageMaker):
             self.x_title() or self.set_x_title(self.axes[1])
             self.y_title() or self.set_y_title(self.axes[0])
         self.x_log() or self.set_x_log(False)
-        self.y_log() or self.set_y_log(False)
         self.z_log() or self.set_z_log(False)
 
     def retrieve_plot_data(self):
@@ -802,6 +818,12 @@ def main():
 
     doc = __doc__.strip().splitlines()[0]
     p = argparse.ArgumentParser(description=doc)
+    p.add_argument(
+        "-L",
+        "--log-signal",
+        action="store_true",
+        help="use a log Y axis for line plots if all signal values are positive and finite",
+    )
     p.add_argument("specFile", help="SPEC data file name")
     p.add_argument(
         "scan_number", help="scan number in SPEC file", type=str
@@ -809,11 +831,15 @@ def main():
     p.add_argument("plotFile", help="output plot file name")
     args = p.parse_args()
 
+    if os.path.exists(args.plotFile) and os.path.samefile(args.specFile, args.plotFile):
+        p.error("the plot file must differ from the SPEC data file")
+
     sfile = openSpecFile(args.specFile)
     scan = sfile.getScan(args.scan_number)
     image_maker = Selector().auto(scan)
     plotter = image_maker()
-    plotter.plot_scan(scan, args.plotFile)
+    # The output timestamp cannot tell us which scale was used last time.
+    plotter.plot_scan(scan, args.plotFile, log_signal=args.log_signal, force=True)
 
 
 if __name__ == "__main__":
