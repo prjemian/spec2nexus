@@ -75,6 +75,12 @@ def get_user_parameters():
         default=SCAN_LIST_ALL,
         help=msg,
     )
+    parser.add_argument(
+        "--scan-command",
+        action="append",
+        metavar="NAME",
+        help="select scans by exact macro name (repeat for multiple names)",
+    )
     msg = "explicitly set the output file (default is same as input file, "
     msg += "but with the .spec extension changed to .hdf5)"
     parser.add_argument(
@@ -117,7 +123,9 @@ def get_user_parameters():
 
 
 def parse_scan_list_spec(scan_list_spec):
-    """parses the argument of the -s option, returns a scan number list"""
+    """Return the scan numbers selected by -s, or SCAN_LIST_ALL."""
+    if scan_list_spec[0] == SCAN_LIST_ALL:
+        return SCAN_LIST_ALL
     # can this be simpler?
     sl = scan_list_spec[0].split(",")
 
@@ -183,6 +191,17 @@ def main():
 
         all_scans = spec_data.getScanNumbers()
         scan_list = list(pick_scans(all_scans, user_parms.scan_list))
+        if user_parms.scan_command:
+            scan_list = [
+                key
+                for key in scan_list
+                if spec_data.scans[key].scanCmd.strip()
+                and spec_data.scans[key].get_macro_name() in user_parms.scan_command
+            ]
+            if not scan_list:
+                if user_parms.reporting_level != REPORTING_QUIET:
+                    print(f"no matching scans in {spec_data_file_name}")
+                continue
         if user_parms.reporting_level in (REPORTING_VERBOSE):
             print("  discovered %d scans" % len(spec_data.scans.keys()))
             print("  converting scan number(s): " + ", ".join(map(str, scan_list)))
