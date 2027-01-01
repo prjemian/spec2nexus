@@ -117,7 +117,7 @@ exclude = '''
 '''
 
 [tool.copyright]
-copyright = "2014-2025, Pete R. Jemian"
+copyright = "2014-2027, Pete R. Jemian"
 
 [tool.coverage.report]
 # exclude_lines =

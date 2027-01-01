@@ -38,7 +38,7 @@ Writes `path/to/file/specfile.hdf5`
 
 term | description
 --- | ---
-**copyright** | (c) 2014-2022, Pete R. Jemian
+**copyright** | (c) 2014-2027, Pete R. Jemian
 **links** | [documentation](https://prjemian.github.io/spec2nexus),  [release notes](https://github.com/prjemian/spec2nexus/wiki/Release-Notes),  [source code](https://github.com/prjemian/spec2nexus)
 **citation** | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.6264513.svg)](https://doi.org/10.5281/zenodo.6264513)
 **license** | [![Creative Commons Attribution 4.0 International Public License](https://anaconda.org/conda-forge/spec2nexus/badges/license.svg)](https://prjemian.github.io/spec2nexus/license.html)  [LICENSE](https://prjemian.github.io/spec2nexus/license.html)
