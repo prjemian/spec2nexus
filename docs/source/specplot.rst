@@ -46,6 +46,20 @@ Plot a scan from one of the sample data files supplied with *spec2nexus*::
    
    Plot of scan #2 from example data file *APS_spec_data.dat*.
 
+To request a logarithmic signal axis, use ``-L`` or ``--log-signal``::
+
+    user@host ~$ specplot -L spec2nexus/data/APS_spec_data.dat 2 log.png
+
+The default is linear.  For a line plot, including an ``hklscan`` or a
+single row of a mesh, the Y axis switches to log only if **every** signal
+value is positive and finite.  Otherwise the axis stays linear so no
+points are dropped.  This option does not change 2-D images.
+
+The command redraws the plot even when the output file is newer than the
+data, so you can switch scales using the same filename.  When calling
+``plotter.plot_scan(scan, filename, log_signal=True)`` from Python, pass
+``force=True`` to redraw an existing plot.  An explicit ``set_y_log()``
+setting takes precedence over automatic selection.
 
 Usage
 *****
@@ -53,7 +67,7 @@ Usage
 ::
 
    user@host ~$ specplot
-   usage: specplot.py [-h] specFile scan_number plotFile
+   usage: specplot [-h] [-L] specFile scan_number plotFile
 
 Help
 ****
@@ -61,7 +75,7 @@ Help
 ::
 
    user@host ~$ specplot -h
-   usage: specplot.py [-h] specFile scan_number plotFile
+   usage: specplot [-h] [-L] specFile scan_number plotFile
    
    read a SPEC data file and plot scan n
    
@@ -71,7 +85,9 @@ Help
      plotFile     output plot file name
    
    optional arguments:
-     -h, --help   show this help message and exit
+     -h, --help        show this help message and exit
+     -L, --log-signal  use a log Y axis for line plots if all signal values are
+                       positive and finite
 
 
 
